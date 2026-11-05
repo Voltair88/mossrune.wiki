@@ -7,7 +7,7 @@ Researched 2026-11-05. Stars and activity are from that day.
 | Tool | What for |
 |---|---|
 | [GUT](https://github.com/bitwes/Gut) 9.7.1 | Unit and scene tests, including input simulation with `InputSender`. Vendored in `addons/gut`. |
-| [GDQuest GDScript-formatter](https://github.com/GDQuest/GDScript-formatter) | Formatting and style lint. A single Rust binary, installed with winget. Being set up in phase 1b. |
+| [GDQuest GDScript-formatter](https://github.com/GDQuest/GDScript-formatter) | Formatting and style lint. A single Rust binary, installed with winget. Used by `tools/check.ps1` for the format and lint steps (version 0.27.0). |
 | Godot's GDScript warnings, raised to errors | Unused variables, parameters, signals and private members, plus unreachable code. Nothing to install. |
 
 ## Later, if the game grows

@@ -18,11 +18,44 @@ Run these from the repo root.
 |---|---|
 | Play | `godot --path .` (or open the folder in the editor and press F5) |
 | Import assets, rebuild the `.godot/` cache | `godot_console --headless --path . --import` |
-| Run the tests | `godot_console --headless -s addons/gut/gut_cmdln.gd --path . -gdir=res://test -ginclude_subdirs -gexit` |
+| Run all checks | `pwsh -NoProfile -File tools/check.ps1` |
+| Run the tests only | `godot_console --headless -s addons/gut/gut_cmdln.gd --path . -gdir=res://test -ginclude_subdirs -gexit` |
 | Build the art | `godot_console --headless --path . -s res://tools/art/build.gd`, then the import command |
 | Capture frames | `godot_console --path . --write-movie captures/frame.png --fixed-fps 30 --quit-after 90` |
 
 The test command exits with 0 when every test passes. The art build doesn't exist until phase 2.
+
+
+## Checks
+
+One command runs every fast check, in this order, and stops at the first failure:
+
+```
+pwsh -NoProfile -File tools/check.ps1
+```
+
+| Step | What fails it |
+|---|---|
+| format | a script that `gdscript-formatter` would change. Fix with `gdscript-formatter game test tools data` |
+| lint | a `gdscript-formatter lint` rule, such as comparing a value with itself or an `else` after `return` |
+| parse | a parse error, or one of the warnings raised to errors in `project.godot`: unused variable, constant, parameter, signal or private member, unreachable code or pattern, shadowed variable, untyped declaration. `tools/check_scripts.gd` loads every script outside `addons/` in one Godot process |
+| anti-patterns | a Godot 3 name or API (the list is in `tools/check.ps1`) |
+| magic numbers | a number other than 0, 1 or 2 in `game/` that isn't on a `const` line, or an `@export` line in a Resource script |
+| tests | a failing GUT test |
+
+The whole run takes a few seconds. It needs the formatter:
+
+```
+winget install GDQuest.GDScript.Formatter
+```
+
+Turn on the pre-commit hook once per clone, so the checks run before every commit:
+
+```
+git config core.hooksPath tools/hooks
+```
+
+No tool finds a public function that nothing calls. Look for those when reviewing.
 
 ## Tests
 
