@@ -22,6 +22,7 @@ Run these from the repo root.
 | Run the tests only | `godot_console --headless -s addons/gut/gut_cmdln.gd --path . -gdir=res://test -ginclude_subdirs -gexit` |
 | Build the art | `godot_console --headless --path . -s res://tools/art/build.gd`, then the import command |
 | Capture frames | `godot_console --path . --write-movie captures/frame.png --fixed-fps 30 --quit-after 90` |
+| Paper simulation | `godot_console --headless --path . -s res://tools/sim/progression.gd` |
 
 The test command exits with 0 when every test passes. The art build doesn't exist until phase 2.
 
@@ -38,6 +39,7 @@ pwsh -NoProfile -File tools/check.ps1
 |---|---|
 | format | a script that `gdscript-formatter` would change. Fix with `gdscript-formatter game test tools data` |
 | lint | a `gdscript-formatter lint` rule, such as comparing a value with itself or an `else` after `return` |
+| import | Godot failing to import the project. This also refreshes the `class_name` cache, which a fresh clone needs before the scripts parse |
 | parse | a parse error, or one of the warnings raised to errors in `project.godot`: unused variable, constant, parameter, signal or private member, unreachable code or pattern, shadowed variable, untyped declaration. `tools/check_scripts.gd` loads every script outside `addons/` in one Godot process |
 | anti-patterns | a Godot 3 name or API (the list is in `tools/check.ps1`) |
 | magic numbers | a number other than 0, 1 or 2 in `game/` that isn't on a `const` line, or an `@export` line in a Resource script |

@@ -1,0 +1,299 @@
+The game spec. Code is tested against this page, so a change to a rule or a number goes in the [changelog](#changelog) at the bottom.
+
+How to read it:
+- **MUST**, **SHOULD** and **MAY** mean what they do in an RFC. Every MUST has a GIVEN/WHEN/THEN scenario and the GUT test that proves it. Tests marked (phase 3) or (phase 4) don't exist yet; the phase that adds the feature adds the test.
+- A number marked `[PLACEHOLDER]` is a first guess with its reason. It stays marked until a bot run or a capture confirms it.
+- Every mechanic uses the same template: purpose, fantasy, input, output, success, failure, edge cases, tuning levers, dependencies.
+
+Fun hypothesis, to be tested first in the gym (phase 3): **cutting through a crowd that closes in, and getting stronger fast enough to keep doing it, feels good.**
+
+# Part 1: design and player experience
+
+## Fantasy and setting
+
+You are a lone warden holding a shrine in an overgrown ruin while the wilds take it back. The lore lives in the art (moss over carved stone, roots through the floor, the shrine's glow) plus one line on the game-over screen. No text walls.
+
+## Pillars
+
+1. **Readable chaos.** Hundreds of enemies, but you can always see what is about to hit you.
+2. **Every hit feels good.** Hit-stop, flash and knockback on every kill.
+3. **Choices change the run.** Upgrades change how you play, not only a number.
+4. **Short and replayable.** One run is 10 minutes, restart is one key.
+
+## Never
+
+- Pay or grind gates.
+- Text walls or tutorials with paragraphs.
+- Information shown by colour alone.
+- Damage you can't avoid (every attack is telegraphed or follows contact).
+- Randomness the player can't read or counter.
+- More than one screen of UI at once.
+
+## Loops
+
+- **Micro (under a second):** input, buffered up to 0.12 s, then swing, then hit-stop and flash on contact, then recovery. Enemies telegraph before they lunge.
+- **Core (about 30 s):** survive the wave, kill, walk into the danger to collect gems, level up, pick an upgrade.
+- **Macro (across runs):** best time and best level, and the player's own skill. Meta-progression (a shop, unlocks) is out of scope.
+
+## Verbs
+
+Move and attack. Dash is the first verb after the slice; the player state machine leaves room for it.
+
+## Friction, win and loss
+
+- Enemy density rises over the waves (see [Pacing](#pacing)).
+- Gems drop where enemies die, so collecting means stepping into the crowd.
+- HP is the only resource. Healing comes from a rare heart drop and the Regrowth upgrade.
+- **Win:** survive to 10:00. **Loss:** HP reaches 0.
+- **Anti-exploit:** enemies spawn on a ring just outside the camera, never inside walls, and biased toward the player's heading, so running in a big circle doesn't leave the crowd behind. The circle and wall-hug bots in phase 4 test this.
+
+## Mechanics
+
+### Movement
+- **Purpose:** positioning is the main skill. **Fantasy:** light on your feet in a closing crowd.
+- **Input:** move action (keyboard or left stick), 8 directions on keyboard, analog on stick.
+- **Output:** the player moves at 5 tiles/s `[PLACEHOLDER: fast enough to outpace slimes at 2.5, slower than bats at 4, so bats must be fought]`. Half speed while attacking.
+- **Success:** you reach the gap you aimed for. **Failure:** you get pinned.
+- **Edge cases:** diagonal input is normalised (no faster diagonals); walls slide, they don't stop.
+- **Tuning levers:** move speed, attack slow factor. **Dependencies:** InputMap, PlayerStats.
+
+### Attack (swing)
+- **Purpose:** the only way to kill. **Fantasy:** a wide blade sweep through a crowd.
+- **Input:** attack action. Pressed during recovery, it is buffered for 0.12 s `[PLACEHOLDER: common buffer window in action games]`.
+- **Output:** a 120° arc, reach 1.5 tiles `[PLACEHOLDER: hits a slime one step away, not across the room]`, 10 damage `[PLACEHOLDER: two hits per slime]`, 0.5 s cooldown `[PLACEHOLDER]`. Aim follows movement, with a 30° assist toward the nearest enemy `[PLACEHOLDER]`.
+- **Success:** several enemies hit per swing. **Failure:** whiff while surrounded.
+- **Edge cases:** an enemy hit once per swing, even if it overlaps the arc on several frames. Hurt interrupts an attack.
+- **Tuning levers:** damage, cooldown, reach, arc, assist angle, buffer window. **Dependencies:** Hitbox, Hurtbox, Health, FeelTuning.
+
+### Taking damage
+- **Purpose:** the cost of a mistake. **Fantasy:** a hit hurts, then you get a moment to escape.
+- **Input:** contact with an enemy hitbox. **Output:** HP loss, 80 ms hit-stop, screenshake, knockback, then 0.8 s invulnerability shown by blinking `[PLACEHOLDER: with 5 damage per slime hit, caps damage at 6.25 HP/s, see Onboarding]`.
+- **Health:** the player starts with 100 HP `[PLACEHOLDER: 20 slime hits, enough to learn from mistakes in the first minutes]`.
+- **Success (for the player):** escape during invulnerability. **Failure:** HP 0, game over.
+- **Edge cases:** two hits on the same frame count once. Damage during the LevelUp pause is impossible because the game is paused.
+- **Tuning levers:** invulnerability time, knockback strength. **Dependencies:** Health, Events.player_hit.
+
+### XP and levels
+- **Purpose:** turns kills into choices. **Fantasy:** growing stronger as the ruin fills.
+- **Input:** walking within pickup radius 1.5 tiles `[PLACEHOLDER]` of a gem. **Output:** XP. When XP reaches `xp_to_next(level)` the game pauses and offers 3 upgrades.
+- **Curve:** `xp_to_next(level) = floor(base + growth * (level - 1) ^ exponent)` with base 12, growth 1.5, exponent 1.3 (`data/tuning/xp_curve.tres`), tuned by the [paper simulation](#paper-simulation).
+- **Edge cases:** several levels from one big pickup are offered one after another. More than 150 gems on the ground: the oldest merge into one gem holding their total.
+- **Tuning levers:** curve parameters, gem XP per enemy, pickup radius, merge threshold. **Dependencies:** Run, Events.xp_collected, Events.level_up.
+
+### Upgrades
+- **Purpose:** choices that change the run. **Fantasy:** a build that is yours.
+- **Input:** choose 1 of 3 on the level-up screen. **Output:** the upgrade's effect, applied through `Events.upgrade_chosen`.
+- **Pool for the slice** (all values `[PLACEHOLDER]`):
+
+| Upgrade | Effect per stack | Cap | Damage offer |
+|---|---|---|---|
+| Edge | +20% damage | 5 | yes |
+| Tempo | -12% attack cooldown | 5 | yes |
+| Sweep | +30° arc | 3 | yes |
+| Reach | +15% reach | 4 | no |
+| Swiftness | +10% move speed | 4 | no |
+| Vigor | +20 max HP, heal 20 | 5 | no |
+| Magnet | +40% pickup radius | 3 | no |
+| Regrowth | +0.5 HP/s | 3 | no |
+
+  Caps total 32, more than the 22 picks the simulation expects in a run, so the pool never runs dry before 10:00.
+- **Offer rules:** 3 distinct upgrades, none capped. Weighted by a per-upgrade weight (all 1 for now). **Pity rule:** if no damage offer appeared in the last 3 offers, the next offer includes one.
+- **Edge cases:** fewer than 3 uncapped upgrades left: offer what is left, plus "heal 30" to fill the slots.
+- **Interaction matrix:** every pair stacks additively except Edge with Tempo, which multiply (damage per second). Sweep with Reach widens and lengthens the same arc. No pair cancels another. Phase 4 adds the full table as a test.
+- **Dependencies:** UpgradeData files in `data/upgrades/`, PlayerStats, Run.
+
+### Enemies
+
+| Enemy | Speed (tiles/s) | HP | Contact damage | XP | Pattern | Appears from |
+|---|---|---|---|---|---|---|
+| Slime | 2.5 | 15 | 5 | 1 | Chases; at 2 tiles it squashes for 0.3 s (telegraph) and hops 1.5 tiles | wave 1 |
+| Bat | 4 | 8 | 6 | 1 | Weaves in a sine path toward the player; one hit kills it | wave 3 |
+| Mossback | 1.5 | 80 | 20 | 5 | Walks straight in; at 1.5 tiles it rears up for 0.5 s and slams a 1-tile circle | wave 5 |
+
+All `[PLACEHOLDER: slimes die in two hits at base damage, bats in one, a mossback takes eight, so it is worth an Edge pick]`.
+
+- **Behaviour rules:** a reaction delay of 0.2 to 0.4 s before an enemy changes target `[PLACEHOLDER]`. One readable pattern per type. The timing of a pattern varies, the pattern doesn't. Enemies keep apart (separation steering) so they don't stack into one sprite.
+- **AI budget:** at most 2 ms per frame for all enemy logic with 300 enemies alive.
+
+## Game feel
+
+All values live in `data/tuning/feel.tres` (phase 3), all `[PLACEHOLDER]` until captures confirm them.
+
+| Effect | Value |
+|---|---|
+| Hit-stop on enemy hit | 40 ms |
+| Hit-stop on player hit | 80 ms |
+| Screenshake | damped, only on player hit and mossback kill |
+| Knockback | enemies 0.5 tiles, player 1 tile |
+| Hit flash | white, 1 frame at 30 fps |
+| Invulnerability after a hit | 0.8 s, blinking |
+| Input buffer | 0.12 s |
+| Aim assist | 30° cone |
+
+## Metrics
+
+1 tile = 16 px. Arena 64 × 40 tiles with stone pillars and the shrine in the centre. The 640 × 360 view shows 40 × 22.5 tiles, so the arena is about 1.6 screens wide and 1.8 high: enough room to move, small enough that the crowd finds you.
+
+## Pacing
+
+Each minute is one wave: a 48 s build-up from a low to a peak spawn rate, then a 12 s lull. The last wave runs to 10:00 with no lull. Waves are files in `data/waves/`; the rules below are checked by `test/test_wave_data.gd`.
+
+| Wave | Start | Spawns/s (start to peak) | Mix (slime : bat : mossback) |
+|---|---|---|---|
+| 1 | 0:00 | 0.4 to 0.8 | 1 : 0 : 0 |
+| 2 | 1:00 | 0.9 to 1.4 | 1 : 0 : 0 |
+| 3 | 2:00 | 1.2 to 1.8 | 3 : 1 : 0 |
+| 4 | 3:00 | 1.5 to 2.2 | 3 : 1 : 0 |
+| 5 | 4:00 | 1.8 to 2.6 | 3 : 2 : 0.3 |
+| 6 | 5:00 | 1.9 to 2.8 | 3 : 2 : 0.3 |
+| 7 | 6:00 | 2.2 to 3.2 | 3 : 2 : 0.4 |
+| 8 | 7:00 | 2.5 to 3.6 | 3 : 2 : 0.4 |
+| 9 | 8:00 | 2.8 to 4.0 | 3 : 2 : 0.5 |
+| 10 | 9:00 | 3.0 to 4.5, for 60 s | 3 : 2 : 0.5 |
+
+## Onboarding without text
+
+- Controls respond within 5 seconds of the run starting (no intro screen).
+- A player who does nothing can't die in the first 20 seconds: the first slime reaches the centre at about 6 s, and at 5 damage per hit with 0.8 s of invulnerability, 100 HP lasts at least 16 s of contact. The idle bot checks this, and also that idling still dies before 2 minutes.
+- The first level-up comes at about 30 to 45 s, so the upgrade screen is learned early.
+- Game over shows time, level and best records, and one key restarts.
+
+## Economy
+
+- **Faucet:** XP gems from kills, plus a heart drop (heals 20) with 2% chance per kill `[PLACEHOLDER]`.
+- **Sink:** none besides the XP curve itself. HP is spent by taking hits.
+- **Failure modes watched by the bots:** one upgrade dominating, the pool running dry, levels coming too slowly in the second half.
+
+## Accessibility
+
+- Settings: screenshake off, reduced flashes.
+- No full-screen flashes. At most 3 flashes per second on screen at once.
+- Every menu works with keyboard only and with gamepad only, with a visible focus highlight and no focus traps.
+- Escape backs out of any menu. Pause works at any time.
+- No information by colour alone (see [two channels](#two-channels)).
+
+## What "broken" means
+
+Defined before any balance test. A bot run (phase 4) that shows any of these is a bug:
+1. The random-pick bot's median survival is under 3 minutes or over 9 minutes.
+2. One upgrade appears in more than 60% of winning runs.
+3. The idle bot survives past 2 minutes.
+4. Any death happens in the first 20 seconds.
+
+# Part 2: art direction and readability
+
+## Colour roles
+
+All colours come from Sweetie 16 (see [[Art Style|Art-Style]]).
+
+| Share | Role | Colours |
+|---|---|---|
+| 60% | base: floor and walls | dark blues and greys |
+| 30% | secondary: ruins and props | mid greens and browns |
+| 10% | accents, gameplay only | red: enemies and telegraphs; cyan: XP; green: healing; yellow: player and pickups; white: hit flashes only |
+
+Accent colours never appear in tiles or props. The art test in phase 2 checks this.
+
+## Value hierarchy
+
+Actors have the strongest contrast against the floor, props sit in the middle, and the floor has the lowest contrast. Checked on a greyscale contact sheet.
+
+## Two channels
+
+Every signal differs in shape or motion as well as colour: XP is a diamond and a heart is a heart; each enemy has its own silhouette; a telegraph is a pose plus a flash; low HP shows on the bar and as a blink on the player.
+
+# Part 3: technical architecture
+
+- **`Events` autoload** with signals only: `enemy_killed`, `player_hit`, `player_died`, `xp_collected`, `level_up`, `upgrade_chosen`, `wave_started`, `run_ended`. No state, no functions.
+- **`Run`**, a plain class owned by the main scene: timer, level, XP, chosen upgrades, RNG seed.
+- **`StateMachine`**, a plain class with a transition table.
+  - Player: Idle, Move, Attack, Hurt, Dead.
+  - Enemy: Spawn, Chase, Windup, Lunge, Knockback, Dead.
+  - Game flow: Playing, LevelUp, GameOver, Victory.
+- **Components:** `Health`, `Hurtbox`, `Hitbox`, `Knockback`, `Drops`.
+- **UI** only reads, through `Events`. The level-up screen emits `upgrade_chosen` and nothing else.
+- **Data schemas:** `XpCurve` and `WaveData` exist now. `EnemyData`, `PlayerStats`, `FeelTuning`, `DropTable` come in phase 3, `UpgradeData` in phase 4.
+- **Pools:** gems, hit effects, damage numbers.
+
+# Part 4: production and risk
+
+- **Gym:** a greybox scene with the player and a training dummy, built first in phase 3, to test the fun hypothesis before the arena.
+- **Risks:**
+  - Enemy count against frame time. Mitigation: the 300-slime stress run with a 16.6 ms budget.
+  - Enemies stacking into one blob. Mitigation: separation steering, tested over 500 seeds.
+  - A level-up during hit-stop. Mitigation: hit-stop ends before the LevelUp state starts; adversarial test.
+  - Save corruption. Mitigation: atomic write, version key, recovery test.
+- **Vertical slice checklist:** 10-minute run, 3 enemy types, 8 upgrades, win and loss screens, 60 fps with 300 enemies.
+- **Audio** is excluded from the slice (earlier decision). Hooks exist through `Events`.
+
+# Requirements
+
+| ID | Requirement | Test |
+|---|---|---|
+| R1 | The XP cost of a level MUST never be lower than the level before. | `test_xp_curve.gd::test_tuned_curve_never_gets_cheaper` |
+| R2 | Waves MUST cover 0:00 to 10:00 with 10 to 15 s lulls between them. | `test_wave_data.gd::test_waves_fit_the_run_with_lulls_between` |
+| R3 | Each wave's peak MUST be at least the previous wave's peak. | `test_wave_data.gd::test_each_wave_peaks_at_least_as_high_as_the_last` |
+| R4 | The tuned data MUST meet every pacing target. | `test_progression_targets.gd::test_tuned_data_meets_pacing_targets` |
+| R5 | A level-up MUST offer 3 distinct uncapped upgrades when 3 exist. | `test_upgrades.gd` (phase 4) |
+| R6 | After 3 offers without a damage upgrade, the next offer MUST include one. | `test_upgrades.gd` (phase 4) |
+| R7 | Two hits on the player in one frame MUST deal damage once. | `test_health.gd` (phase 3) |
+| R8 | Enemies MUST spawn outside the camera and never inside a wall. | `test_spawn_positions.gd`, 500 seeds (phase 3) |
+| R9 | The game MUST hold 60 fps with 300 enemies alive. | stress run in `play-check.ps1` (phase 3) |
+| R10 | Every menu MUST be usable with keyboard only and gamepad only. | menu scene test (phase 4) |
+| R11 | A save MUST survive a crash mid-write. | `test_save.gd` (phase 4) |
+| R12 | Attack input in recovery SHOULD be buffered for 0.12 s. | `test_input_buffer.gd` (phase 3) |
+| R13 | Damage numbers MAY be shown. | none needed |
+
+Scenarios for each MUST:
+
+- **R1.** GIVEN `data/tuning/xp_curve.tres`, WHEN `xp_to_next` is asked for levels 1 to 60, THEN no value is lower than the one before.
+- **R2.** GIVEN the files in `data/waves/`, WHEN they are sorted by start, THEN the first starts at 0, the last ends at 600 s, and each gap is 10 to 15 s.
+- **R3.** GIVEN the sorted waves, WHEN each is compared to the one before, THEN its peak rate is not lower.
+- **R4.** GIVEN the tuned curve and waves, WHEN the paper simulation runs 10 minutes, THEN the first level-up is at 30 to 45 s, the level at 5:00 is 12 to 16, the level at 10:00 is 22 to 28, no two level-ups are more than 45 s apart, and no minute spawns more than 300 enemies.
+- **R5.** GIVEN a pool with at least 3 uncapped upgrades, WHEN an offer is made, THEN it holds 3 different upgrades, none capped. Property test over 500 seeds.
+- **R6.** GIVEN 3 offers in a row with no damage upgrade, WHEN the next offer is made, THEN it includes Edge, Tempo or Sweep.
+- **R7.** GIVEN a player at full HP with no invulnerability, WHEN two enemies touch the player on the same frame, THEN HP drops by one hit's damage and invulnerability starts.
+- **R8.** GIVEN any seed and any player position, including the arena corners, WHEN an enemy spawns, THEN its position is outside the camera rect and not inside a wall or pillar.
+- **R9.** GIVEN 300 slimes alive, WHEN the game runs for 10 s at fixed fps, THEN the average frame time is under 16.6 ms and enemy logic under 2 ms.
+- **R10.** GIVEN the pause, level-up and game-over menus, WHEN they are driven with only keyboard events, then only gamepad events, THEN every option can be reached and chosen, and focus is always visible.
+- **R11.** GIVEN a save file, WHEN a write is interrupted after the temp file is written but before the rename, THEN the old save still loads.
+
+Unverifiable, needs refinement: none so far.
+
+# Paper simulation
+
+`tools/sim/progression.gd` runs a run without a scene: spawns from the waves, an assumed share killed and collected, XP into the curve. Its assumptions, all `[PLACEHOLDER]` until the phase 4 bots replace them: 85% of spawns killed, 90% of gems collected, a 3 s walk-in before a kill, XP per kill as in the enemy table.
+
+```
+godot_console --headless --path . -s res://tools/sim/progression.gd
+```
+
+Result with the current data:
+
+| Minute | Spawns | Kills | XP | Level at end |
+|---|---|---|---|---|
+| 1 | 29 | 24 | 22 | 2 |
+| 2 | 55 | 47 | 42 | 5 |
+| 3 | 72 | 61 | 55 | 7 |
+| 4 | 89 | 75 | 68 | 9 |
+| 5 | 106 | 90 | 99 | 12 |
+| 6 | 113 | 96 | 106 | 14 |
+| 7 | 130 | 110 | 129 | 16 |
+| 8 | 146 | 124 | 145 | 18 |
+| 9 | 163 | 139 | 170 | 21 |
+| 10 | 225 | 180 | 221 | 23 |
+
+First level-up at 0:33, then one every 19 to 37 s. Level 23 at 10:00, so a full run offers 22 upgrades.
+
+# Out of scope
+
+- **Meta-progression (shop, unlocks between runs).** It changes the game's shape; the slice has to be fun without it first.
+- **Bosses and more arenas.** Each needs its own design pass; one arena proves the loop.
+- **Sound and music.** Excluded from the slice by decision; `Events` leaves the hooks.
+- **Dash.** The first verb after the slice, so movement can be judged on its own first.
+- **Story and dialogue.** The setting is told by the art.
+- **Online features.** Single-player only.
+
+# Changelog
+
+- 2026-11-05: ADDED the whole page, version 1. All numbers `[PLACEHOLDER]` except the XP curve and the waves, which the paper simulation tuned.
