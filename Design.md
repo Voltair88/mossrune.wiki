@@ -160,7 +160,7 @@ Each minute is one wave: a 48 s build-up from a low to a peak spawn rate, then a
 
 ## Economy
 
-- **Faucet:** XP gems from kills, plus a heart drop (heals 20) with 2% chance per kill `[PLACEHOLDER]`.
+- **Faucet:** XP gems from kills, plus a green heart drop (heals 20) with 2% chance per kill `[PLACEHOLDER]`.
 - **Sink:** none besides the XP curve itself. HP is spent by taking hits.
 - **Failure modes watched by the bots:** one upgrade dominating, the pool running dry, levels coming too slowly in the second half.
 
@@ -189,8 +189,8 @@ All colours come from Sweetie 16 (see [[Art Style|Art-Style]]).
 | Share | Role | Colours |
 |---|---|---|
 | 60% | base: floor and walls | dark blues and greys |
-| 30% | secondary: ruins and props | mid greens and browns |
-| 10% | accents, gameplay only | red: enemies and telegraphs; cyan: XP; green: healing; yellow: player and pickups; white: hit flashes only |
+| 30% | secondary: ruins and props | teal moss and mid greys |
+| 10% | accents, gameplay only | red and orange: enemies and telegraphs; cyan: XP; green: healing; yellow: player and pickups; white: hit flashes only |
 
 Accent colours never appear in tiles or props. The art test in phase 2 checks this.
 
@@ -297,3 +297,4 @@ First level-up at 0:33, then one every 19 to 37 s. Level 23 at 10:00, so a full 
 # Changelog
 
 - 2026-11-05: ADDED the whole page, version 1. All numbers `[PLACEHOLDER]` except the XP curve and the waves, which the paper simulation tuned.
+- 2026-11-05: MODIFIED colour roles. Healing is mid green (`6`), moss is teal (`7`), enemies use red and orange. Previously: healing was light green and moss was green; the art test found light green and the player's yellow look the same under deuteranopia, and Sweetie 16 has no brown.

@@ -21,10 +21,11 @@ Run these from the repo root.
 | Run all checks | `pwsh -NoProfile -File tools/check.ps1` |
 | Run the tests only | `godot_console --headless -s addons/gut/gut_cmdln.gd --path . -gdir=res://test -ginclude_subdirs -gexit` |
 | Build the art | `godot_console --headless --path . -s res://tools/art/build.gd`, then the import command |
+| Contact sheet for review | `godot_console --headless --path . -s res://tools/art/contact_sheet.gd` (writes `captures/`) |
 | Capture frames | `godot_console --path . --write-movie captures/frame.png --fixed-fps 30 --quit-after 90` |
 | Paper simulation | `godot_console --headless --path . -s res://tools/sim/progression.gd` |
 
-The test command exits with 0 when every test passes. The art build doesn't exist until phase 2.
+The test command exits with 0 when every test passes.
 
 
 ## Checks
