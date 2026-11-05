@@ -6,6 +6,7 @@ Mossrune is a small 2D top-down arcade game with RPG elements, set in overgrown 
 - [[Art Style|Art-Style]]: palette, sprite size, outline and animation rules
 - [[Architecture]]: folder layout, how the code is split, and where content lives
 - [[Adding Content|Adding-Content]]: adding a new enemy, upgrade or wave
+- [[Tools and Addons|Tools-and-Addons]]: tools in use, and community addons set aside with the reason to adopt each later
 
 ## Status
 
