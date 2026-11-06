@@ -24,8 +24,38 @@ Run these from the repo root.
 | Contact sheet for review | `godot_console --headless --path . -s res://tools/art/contact_sheet.gd` (writes `captures/`) |
 | Capture frames | `godot_console --path . --write-movie captures/frame.png --fixed-fps 30 --quit-after 90` |
 | Paper simulation | `godot_console --headless --path . -s res://tools/sim/progression.gd` |
+| The gym (player and training dummies) | `godot --path . res://game/world/gym.tscn` |
+| Slow checks that play the game | `pwsh -NoProfile -File tools/play-check.ps1` (add `-Captures` for frames, `-UpdateBaseline` after an intended speed change) |
 
 The test command exits with 0 when every test passes.
+
+## Debug arguments
+
+Put them after `--`, for example `godot --path . -- --seed=7 --god --wave=5`.
+
+| Argument | Effect |
+|---|---|
+| `--seed=N` | fixed random seed, so a run repeats exactly |
+| `--god` | the player takes no damage |
+| `--wave=N` | start the clock at wave N |
+| `--level=N` | start at level N (only shown until phase 4 adds levels) |
+| `--spawn=<enemy>:<count>` | spawn extra enemies off screen at the start, e.g. `--spawn=slime:300` |
+| `--show-states` | a label with the current state above every actor |
+| `--ui-variant=A\|B\|C` | HUD layout |
+| `--bot=idle\|circle` | play without input: stand still, or run in a circle and swing |
+| `--perf-out=<path>` | write timings and run stats as JSON on quit |
+
+## Play checks
+
+`tools/play-check.ps1` runs at phase gates, not before every commit. It plays the real game headless at a fixed 60 fps:
+
+| Step | What fails it |
+|---|---|
+| smoke | any `ERROR` line in 60 s with the circle bot, or the run stopping early |
+| onboarding | an idle player dying in the first 20 s |
+| stress | 300 slimes: a frame over 16.6 ms, enemy logic over 2 ms, or either more than 20% slower than `test/perf_baseline.json` |
+
+Godot sometimes needs a second try at `--import` after many files change; a crash there once is not a project error.
 
 
 ## Checks

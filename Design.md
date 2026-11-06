@@ -204,16 +204,16 @@ Every signal differs in shape or motion as well as colour: XP is a diamond and a
 
 # Part 3: technical architecture
 
-- **`Events` autoload** with signals only: `enemy_killed`, `player_hit`, `player_died`, `xp_collected`, `level_up`, `upgrade_chosen`, `wave_started`, `run_ended`. No state, no functions.
+- **`Events` autoload** with signals only: `enemy_hit`, `enemy_killed`, `player_hit`, `player_died`, `wave_started`, `time_changed`, `run_ended`. Phase 4 adds `xp_collected`, `level_up` and `upgrade_chosen`. No state, no functions.
 - **`Run`**, a plain class owned by the main scene: timer, level, XP, chosen upgrades, RNG seed.
 - **`StateMachine`**, a plain class with a transition table.
   - Player: Idle, Move, Attack, Hurt, Dead.
-  - Enemy: Spawn, Chase, Windup, Lunge, Knockback, Dead.
+  - Enemy: Spawn, Chase, Windup, Attack, Recover, Knockback, Dead. Attack is the lunge or the slam; Recover is the pause after it, the opening to hit back.
   - Game flow: Playing, LevelUp, GameOver, Victory.
-- **Components:** `Health`, `Hurtbox`, `Hitbox`, `Knockback`, `Drops`.
+- **Rules without scenes:** `Battle` runs the fight (`PlayerBrain`, every `EnemyBrain`, `Health`, the swing, contact damage, knockback, the arena walls) with no nodes or physics bodies. Views only draw. `Drops` comes with gems in phase 4. See [[Architecture]].
 - **UI** only reads, through `Events`. The level-up screen emits `upgrade_chosen` and nothing else.
-- **Data schemas:** `XpCurve` and `WaveData` exist now. `EnemyData`, `PlayerStats`, `FeelTuning`, `DropTable` come in phase 3, `UpgradeData` in phase 4.
-- **Pools:** gems, hit effects, damage numbers.
+- **Data schemas:** `XpCurve`, `WaveData`, `EnemyData`, `PlayerStats`, `FeelTuning` and `ArenaData` exist. `DropTable` and `UpgradeData` come in phase 4.
+- **Pools:** hit sparks (phase 3), gems (phase 4). Damage numbers are optional (R13).
 
 # Part 4: production and risk
 
@@ -236,12 +236,12 @@ Every signal differs in shape or motion as well as colour: XP is a diamond and a
 | R4 | The tuned data MUST meet every pacing target. | `test_progression_targets.gd::test_tuned_data_meets_pacing_targets` |
 | R5 | A level-up MUST offer 3 distinct uncapped upgrades when 3 exist. | `test_upgrades.gd` (phase 4) |
 | R6 | After 3 offers without a damage upgrade, the next offer MUST include one. | `test_upgrades.gd` (phase 4) |
-| R7 | Two hits on the player in one frame MUST deal damage once. | `test_health.gd` (phase 3) |
-| R8 | Enemies MUST spawn outside the camera and never inside a wall. | `test_spawn_positions.gd`, 500 seeds (phase 3) |
-| R9 | The game MUST hold 60 fps with 300 enemies alive. | stress run in `play-check.ps1` (phase 3) |
+| R7 | Two hits on the player in one frame MUST deal damage once. | `test_core_rules.gd::test_two_hits_in_one_frame_count_once`, `test_battle.gd::test_contact_hurts_once_then_invulnerability` |
+| R8 | Enemies MUST spawn outside the camera and never inside a wall. | `test_world_rules.gd::test_spawns_are_off_screen_and_never_in_a_wall`, 500 seeds |
+| R9 | The game MUST hold 60 fps with 300 enemies alive. | stress run in `tools/play-check.ps1` |
 | R10 | Every menu MUST be usable with keyboard only and gamepad only. | menu scene test (phase 4) |
 | R11 | A save MUST survive a crash mid-write. | `test_save.gd` (phase 4) |
-| R12 | Attack input in recovery SHOULD be buffered for 0.12 s. | `test_input_buffer.gd` (phase 3) |
+| R12 | Attack input in recovery SHOULD be buffered for 0.12 s. | `test_core_rules.gd::test_input_buffer_keeps_a_press_for_its_window`, `test_battle.gd::test_buffered_attack_fires_when_the_cooldown_ends` |
 | R13 | Damage numbers MAY be shown. | none needed |
 
 Scenarios for each MUST:
@@ -298,3 +298,7 @@ First level-up at 0:33, then one every 19 to 37 s. Level 23 at 10:00, so a full 
 
 - 2026-11-05: ADDED the whole page, version 1. All numbers `[PLACEHOLDER]` except the XP curve and the waves, which the paper simulation tuned.
 - 2026-11-05: MODIFIED colour roles. Healing is mid green (`6`), moss is teal (`7`), enemies use red and orange. Previously: healing was light green and moss was green; the art test found light green and the player's yellow look the same under deuteranopia, and Sweetie 16 has no brown.
+- 2026-11-06: MODIFIED enemy states. Previously: Spawn, Chase, Windup, Lunge, Knockback, Dead. Now Lunge is called Attack (it is also the mossback's slam), and a Recover state follows it so an enemy doesn't attack again at once.
+- 2026-11-06: MODIFIED Events. ADDED `enemy_hit` (hit-stop and sparks) and `time_changed` (the HUD clock). The phase 4 signals (`xp_collected`, `level_up`, `upgrade_chosen`) are added in phase 4, not declared early.
+- 2026-11-06: MODIFIED architecture. Previously: Hurtbox and Hitbox components. Now the fight runs in plain classes with a spatial grid and no physics bodies, so it can be tested without scenes and stays inside the AI budget.
+- 2026-11-06: ADDED values: aim assist cone 30 degrees in total (15 each side), enemy spawn fade 0.25 s, player hurt pose 0.2 s, swing live for the first 0.1 s of the 0.25 s attack pose. All `[PLACEHOLDER]`, in `data/tuning/`.

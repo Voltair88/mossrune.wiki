@@ -1,12 +1,46 @@
-Enemies, upgrades and waves are `.tres` Resource files in `data/`. The plan is that adding one means adding a file, not writing code.
+Enemies, upgrades, waves and arenas are `.tres` Resource files in `data/`. Adding one means adding a file, not writing code.
 
-`WaveData` exists. `EnemyData` comes in phase 3 and `UpgradeData` in phase 4. This page will get the exact fields and an example of each once they do. The intended workflow is:
+`EnemyData`, `WaveData` and `ArenaData` exist. `UpgradeData` comes in phase 4.
 
 ## A new enemy
 
-1. Draw its sprite as a text grid in `tools/art/sprites/` and rebuild the art (see [[Art Style|Art-Style]]).
-2. Create `data/enemies/<name>.tres` from the `EnemyData` class and fill in its stats and sprite.
+1. Draw its sprite as a text grid in `tools/art/sprites/<name>.txt` and rebuild the art (see [[Art Style|Art-Style]]). It needs a move animation, and may have a windup and an attack pose.
+2. Add `data/enemies/<name>.tres`. The file name must match `id`:
+
+```
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://game/enemies/enemy_data.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"slime"
+sheet = "slime"
+anim_move = &"move"
+anim_windup = &"windup"
+anim_attack = &"lunge"
+speed_tiles = 2.5
+hp = 15
+contact_damage = 5
+xp = 1
+radius_px = 6.0
+pattern = "lunge"
+attack_range_tiles = 2.0
+windup_sec = 0.3
+attack_sec = 0.25
+recover_sec = 0.5
+lunge_tiles = 1.5
+```
+
 3. Add its id to `enemy_ids` in a wave in `data/waves/`.
+
+`pattern` picks the behaviour: `lunge` (windup, then a hop of `lunge_tiles`), `slam` (windup, then damage in `slam_radius_tiles`), `weave` (no attack, a sine path toward the player using `weave_tiles` and `weave_hz`) or `none` (stands still, like the gym's training dummy). Every field and its default is in `game/enemies/enemy_data.gd`. `radius_px` can be at most 8 (`Battle.MAX_ENEMY_RADIUS`); `test/test_world_rules.gd` checks that, and that the sprite files exist.
+
+Try it in the gym: `godot --path . res://game/world/gym.tscn -- --spawn=<name>:5`.
+
+## A new arena
+
+`data/arenas/<name>.tres` from `ArenaData`: `size_tiles` (the outer wall ring included), `blocks` (solid rectangles in tiles), `block_props` (the prop sprite drawn on each block, such as `props_pillar`) and `player_start_tile`. Collision, spawning and the tile map all read this one file.
 
 ## A new upgrade
 
