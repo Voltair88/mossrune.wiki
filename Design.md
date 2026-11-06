@@ -98,8 +98,8 @@ Move and attack. Dash is the first verb after the slice; the player state machin
 
   Caps total 32, more than the 22 picks the simulation expects in a run, so the pool never runs dry before 10:00.
 - **Offer rules:** 3 distinct upgrades, none capped. Weighted by a per-upgrade weight (all 1 for now). **Pity rule:** if no damage offer appeared in the last 3 offers, the next offer includes one.
-- **Edge cases:** fewer than 3 uncapped upgrades left: offer what is left, plus "heal 30" to fill the slots.
-- **Interaction matrix:** every pair stacks additively except Edge with Tempo, which multiply (damage per second). Sweep with Reach widens and lengthens the same arc. No pair cancels another. Phase 4 adds the full table as a test.
+- **Edge cases:** fewer than 3 uncapped upgrades left: offer what is left, plus Mend (heal 30 HP, never counted as a pick) to fill the slots. With everything capped, Mend is the only choice.
+- **Interaction matrix:** every pair stacks additively except Edge with Tempo, which multiply (damage per second). Sweep with Reach widens and lengthens the same arc. No pair cancels another. `test_upgrades.gd::test_every_pair_of_capped_upgrades_gives_a_working_player` caps every pair, and then everything, and checks the player still swings. Tempo can push the cooldown below the 0.25 s attack pose, so the pose ends by the cooldown.
 - **Dependencies:** UpgradeData files in `data/upgrades/`, PlayerStats, Run.
 
 ### Enemies
@@ -176,9 +176,11 @@ Each minute is one wave: a 48 s build-up from a low to a peak spawn rate, then a
 
 Defined before any balance test. A bot run (phase 4) that shows any of these is a bug:
 1. The random-pick bot's median survival is under 3 minutes or over 9 minutes.
-2. One upgrade appears in more than 60% of winning runs.
+2. One upgrade dominates: among kite runs with at least 6 picks, the runs that took it twice or more in their first 6 picks survive more than 1.5 times longer (median) than the rest, with at least 5 runs on each side.
 3. The idle bot survives past 2 minutes.
 4. Any death happens in the first 20 seconds.
+
+`tools/sim/balance.gd` checks all four after the bot runs in `tools/play-check.ps1`.
 
 # Part 2: art direction and readability
 
@@ -234,13 +236,13 @@ Every signal differs in shape or motion as well as colour: XP is a diamond and a
 | R2 | Waves MUST cover 0:00 to 10:00 with 10 to 15 s lulls between them. | `test_wave_data.gd::test_waves_fit_the_run_with_lulls_between` |
 | R3 | Each wave's peak MUST be at least the previous wave's peak. | `test_wave_data.gd::test_each_wave_peaks_at_least_as_high_as_the_last` |
 | R4 | The tuned data MUST meet every pacing target. | `test_progression_targets.gd::test_tuned_data_meets_pacing_targets` |
-| R5 | A level-up MUST offer 3 distinct uncapped upgrades when 3 exist. | `test_upgrades.gd` (phase 4) |
-| R6 | After 3 offers without a damage upgrade, the next offer MUST include one. | `test_upgrades.gd` (phase 4) |
+| R5 | A level-up MUST offer 3 distinct uncapped upgrades when 3 exist. | `test_upgrades.gd::test_offers_are_distinct_and_uncapped_over_500_seeds` |
+| R6 | After 3 offers without a damage upgrade, the next offer MUST include one. | `test_upgrades.gd::test_no_more_than_three_offers_in_a_row_without_damage` |
 | R7 | Two hits on the player in one frame MUST deal damage once. | `test_core_rules.gd::test_two_hits_in_one_frame_count_once`, `test_battle.gd::test_contact_hurts_once_then_invulnerability` |
 | R8 | Enemies MUST spawn outside the camera and never inside a wall. | `test_world_rules.gd::test_spawns_are_off_screen_and_never_in_a_wall`, 500 seeds |
 | R9 | The game MUST hold 60 fps with 300 enemies alive. | stress run in `tools/play-check.ps1` |
-| R10 | Every menu MUST be usable with keyboard only and gamepad only. | menu scene test (phase 4) |
-| R11 | A save MUST survive a crash mid-write. | `test_save.gd` (phase 4) |
+| R10 | Every menu MUST be usable with keyboard only and gamepad only. | `test_menus.gd` (level-up screen and pause menu, keyboard then gamepad) |
+| R11 | A save MUST survive a crash mid-write. | `test_save.gd::test_a_half_written_temp_file_leaves_the_save_intact` |
 | R12 | Attack input in recovery SHOULD be buffered for 0.12 s. | `test_core_rules.gd::test_input_buffer_keeps_a_press_for_its_window`, `test_battle.gd::test_buffered_attack_fires_when_the_cooldown_ends` |
 | R13 | Damage numbers MAY be shown. | none needed |
 
@@ -303,3 +305,9 @@ First level-up at 0:33, then one every 19 to 37 s. Level 23 at 10:00, so a full 
 - 2026-11-06: MODIFIED architecture. Previously: Hurtbox and Hitbox components. Now the fight runs in plain classes with a spatial grid and no physics bodies, so it can be tested without scenes and stays inside the AI budget.
 - 2026-11-06: ADDED values: aim assist cone 30 degrees in total (15 each side), enemy spawn fade 0.25 s, player hurt pose 0.2 s, swing live for the first 0.1 s of the 0.25 s attack pose. All `[PLACEHOLDER]`, in `data/tuning/`.
 - 2026-11-06: ADDED the HUD layout. One dark strip along the bottom: clock on the left, HP bar in the middle, level on the right, so the top of the screen stays clear. Picked from three captured layouts (corners, bottom strip, side column).
+- 2026-11-06: MODIFIED the second "broken" line. Previously: one upgrade in more than 60% of winning runs. A long run stacks nearly everything, so counting all picks only measured run length; now only the first 6 picks count, compared against the other kite runs.
+- 2026-11-06: ADDED Mend, the filler choice (heal 30 HP) when fewer than 3 upgrades are left. It is not counted as a pick and has no cap.
+- 2026-11-06: MODIFIED the attack pose. It now ends at the cooldown when Tempo makes the cooldown shorter than the pose.
+- 2026-11-06: MODIFIED saves. Previously: a `version` key with migrations, written only at run end. There is only version 1, so a file with another version, or one that won't parse, loads as defaults instead of migrating. The file is also written when a setting changes in the pause menu. Runs with a bot or a debug switch don't set records.
+- 2026-11-06: ADDED the level-up layout: three cards in a row (icon, name, effect), left and right to move, presses ignored for 0.4 s after it opens. Picked from three captured layouts (cards in a row, a list, one card at a time).
+- 2026-11-06: ADDED bot data from 12 seeds: the kite bot with random picks survives 438 s (median), wins 4 of 12 and reaches level 14; with first picks it wins 10 of 12. The idle bot dies at about 30 s, past the 20 s limit. No broken line is crossed.

@@ -1,6 +1,6 @@
 Enemies, upgrades, waves and arenas are `.tres` Resource files in `data/`. Adding one means adding a file, not writing code.
 
-`EnemyData`, `WaveData` and `ArenaData` exist. `UpgradeData` comes in phase 4.
+`EnemyData`, `WaveData`, `ArenaData` and `UpgradeData` exist.
 
 ## A new enemy
 
@@ -44,10 +44,32 @@ Try it in the gym: `godot --path . res://game/world/gym.tscn -- --spawn=<name>:5
 
 ## A new upgrade
 
-1. Create `data/upgrades/<name>.tres` from the `UpgradeData` class.
-2. Set the stat it changes and by how much.
+1. Draw a 16×16 icon as `icons_<name>` in `tools/art/sprites/` and rebuild the art.
+2. Add `data/upgrades/<name>.tres`:
 
-The level-up screen picks from every file in `data/upgrades/`, so nothing else needs registering.
+```
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://game/progression/upgrade_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons_edge.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"edge"
+title = "EDGE"
+text = "+20% DAMAGE"
+icon = ExtResource("2")
+stat = &"damage"
+per_stack = 0.2
+percent = true
+cap = 5
+raises_damage = true
+heal = 0
+```
+
+`stat` is a `PlayerStats` property. `per_stack` is a share of the base value when `percent` is true, otherwise a flat amount. Stats are rebuilt from the base on every pick, so stacks add up exactly and the order doesn't matter. `raises_damage` counts for the pity rule, `weight` (default 1) changes how often it is offered, and `heal` heals on pick. `filler = true` marks the one upgrade that only fills empty slots (Mend). Title and text are upper case, because the pixel font has no lower case.
+
+The level-up screen picks from every file in `data/upgrades/`, so nothing else needs registering. `test/test_upgrades.gd` checks the new file (icon, glyphs, stat name, cap and weight) and caps it together with every other upgrade.
 ## A new wave
 
 `WaveData` exists (`game/enemies/wave_data.gd`). Add `data/waves/wave_NN.tres`:

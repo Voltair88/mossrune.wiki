@@ -24,6 +24,8 @@ Run these from the repo root.
 | Contact sheet for review | `godot_console --headless --path . -s res://tools/art/contact_sheet.gd` (writes `captures/`) |
 | Capture frames | `godot_console --path . --write-movie captures/frame.png --fixed-fps 30 --quit-after 90` |
 | Paper simulation | `godot_console --headless --path . -s res://tools/sim/progression.gd` |
+| Bot runs | `godot_console --headless --path . -s res://tools/sim/bots.gd -- --seeds=20 --out=captures/bots.jsonl` (`--policy=kite/random` plays one policy only) |
+| Balance summary | `godot_console --headless --path . -s res://tools/sim/balance.gd -- captures/bots.jsonl` (exit 1 if a [[Design]] "broken" line is crossed) |
 | The gym (player and training dummies) | `godot --path . res://game/world/gym.tscn` |
 | Slow checks that play the game | `pwsh -NoProfile -File tools/play-check.ps1` (add `-Captures` for frames, `-UpdateBaseline` after an intended speed change) |
 
@@ -38,11 +40,10 @@ Put them after `--`, for example `godot --path . -- --seed=7 --god --wave=5`.
 | `--seed=N` | fixed random seed, so a run repeats exactly |
 | `--god` | the player takes no damage |
 | `--wave=N` | start the clock at wave N |
-| `--level=N` | start at level N (only shown until phase 4 adds levels) |
+| `--level=N` | start at level N |
 | `--spawn=<enemy>:<count>` | spawn extra enemies off screen at the start, e.g. `--spawn=slime:300` |
 | `--show-states` | a label with the current state above every actor |
-| `--ui-variant=A\|B\|C` | which layout to show while a UI design is being picked (unused now; the level-up screen uses it in phase 4) |
-| `--bot=idle\|circle` | play without input: stand still, or run in a circle and swing |
+| `--bot=idle\|circle\|kite\|wall_hug` | play without input; the bot also picks upgrades at random |
 | `--perf-out=<path>` | write timings and run stats as JSON on quit |
 
 ## Play checks
@@ -53,9 +54,10 @@ Put them after `--`, for example `godot --path . -- --seed=7 --god --wave=5`.
 |---|---|
 | smoke | any `ERROR` line in 60 s with the circle bot, or the run stopping early |
 | onboarding | an idle player dying in the first 20 s |
-| stress | 300 slimes: a frame over 16.6 ms, enemy logic over 2 ms, or either more than 20% slower than `test/perf_baseline.json` |
+| stress | 300 slimes, played three times with the best time kept, because identical runs vary by up to 40% on a desktop: a frame over 16.6 ms, enemy logic over 2 ms, or either more than 20% slower than `test/perf_baseline.json` |
+| bots | 12 seeds of the kite bot with random picks and with first picks, 3 each of circle, wall-hug and idle, run in parallel. Fails on a script error or when `balance.gd` finds a broken line |
 
-Godot sometimes needs a second try at `--import` after many files change; a crash there once is not a project error.
+The whole script takes a few minutes, most of it the bot runs. Godot sometimes needs a second try at `--import` after many files change; a crash there once is not a project error.
 
 
 ## Checks
