@@ -16,8 +16,8 @@ Mossrune is a small 2D top-down arcade game with RPG elements, set in overgrown 
 |---|---|---|
 | 1 | Toolchain, project skeleton, repo, wiki | done |
 | 1b | Checks: format, lint, warnings as errors, pre-commit hook | done |
-| 1c | Design page and paper simulation | waiting for review |
+| 1c | Design page and paper simulation | done |
 | 2 | Art pipeline (sprites generated from text grids) | done |
-| 3 | Core loop: movement, combat, waves, HUD | in progress: HUD layout to pick |
+| 3 | Core loop: movement, combat, waves, HUD | done |
 | 4 | RPG layer: XP, levels, upgrades, saves | planned |
 | 5 | Final verification | planned |
