@@ -125,8 +125,8 @@ All values live in `data/tuning/feel.tres` (phase 3), all `[PLACEHOLDER]` until 
 | Hit-stop on player hit | 80 ms |
 | Screenshake | damped, only on player hit and mossback kill |
 | Knockback | enemies 0.5 tiles, player 1 tile |
-| Hit flash | white, 1 frame at 30 fps |
-| Invulnerability after a hit | 0.8 s, blinking |
+| Hit flash | white, 1 frame at 30 fps; a new flash starts at most every 0.34 s on the whole screen, and every enemy one swing hits flashes together |
+| Invulnerability after a hit | 0.8 s, blinking 3 times a second |
 | Input buffer | 0.12 s |
 | Aim assist | 30° cone |
 
@@ -167,7 +167,7 @@ Each minute is one wave: a 48 s build-up from a low to a peak spawn rate, then a
 ## Accessibility
 
 - Settings: screenshake off, reduced flashes.
-- No full-screen flashes. At most 3 flashes per second on screen at once.
+- No full-screen flashes. At most 3 flashes per second on screen at once: `test_battle.gd::test_hit_flashes_stay_at_three_a_second_with_capped_tempo` swings as fast as capped Tempo allows (5 a second) into a ring of dummies. The invulnerability blink is 3 a second and the low-HP bar blinks twice a second.
 - Every menu works with keyboard only and with gamepad only, with a visible focus highlight and no focus traps.
 - Escape backs out of any menu. Pause works at any time.
 - No information by colour alone (see [two channels](#two-channels)).
@@ -311,3 +311,6 @@ First level-up at 0:33, then one every 19 to 37 s. Level 23 at 10:00, so a full 
 - 2026-11-06: MODIFIED saves. Previously: a `version` key with migrations, written only at run end. There is only version 1, so a file with another version, or one that won't parse, loads as defaults instead of migrating. The file is also written when a setting changes in the pause menu. Runs with a bot or a debug switch don't set records.
 - 2026-11-06: ADDED the level-up layout: three cards in a row (icon, name, effect), left and right to move, presses ignored for 0.4 s after it opens. Picked from three captured layouts (cards in a row, a list, one card at a time).
 - 2026-11-06: ADDED bot data from 12 seeds: the kite bot with random picks survives 438 s (median), wins 4 of 12 and reaches level 14; with first picks it wins 10 of 12. The idle bot dies at about 30 s, past the 20 s limit. No broken line is crossed.
+- 2026-11-06: ADDED the flash gap. Capped Tempo swings 5 times a second, so hit flashes broke the 3 a second rule. A new flash now starts at most every 0.34 s across the screen; a hit inside the gap still shows hit-stop, knockback and the hurt pose.
+- 2026-11-06: MODIFIED the invulnerability blink. Previously 8 times a second, now 3, for the same rule.
+- 2026-11-06: MODIFIED the end panel. The best line is hidden when there is no record yet (bot and debug runs).
