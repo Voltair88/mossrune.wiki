@@ -20,12 +20,12 @@ Run these from the repo root.
 | Import assets, rebuild the `.godot/` cache | `godot_console --headless --path . --import` |
 | Run all checks | `pwsh -NoProfile -File tools/check.ps1` |
 | Run the tests only | `godot_console --headless -s addons/gut/gut_cmdln.gd --path . -gdir=res://test -ginclude_subdirs -gexit` |
-| | `--ui-variant=A|B|C` | which layout to show while a UI design is being picked (none at the moment; the level-up screen uses it in phase 4) |uild the art | `godot_console --headless --path . -s res://tools/art/build.gd`, then the import command |
+| Build the art | `godot_console --headless --path . -s res://tools/art/build.gd`, then the import command |
 | Contact sheet for review | `godot_console --headless --path . -s res://tools/art/contact_sheet.gd` (writes `captures/`) |
 | Capture frames | `godot_console --path . --write-movie captures/frame.png --fixed-fps 30 --quit-after 90` |
 | Paper simulation | `godot_console --headless --path . -s res://tools/sim/progression.gd` |
 | The gym (player and training dummies) | `godot --path . res://game/world/gym.tscn` |
-| Slow checks that play the game | `pwsh -NoProfile -File tools/play-check.ps1` (add `-Captures` for frames, `-Update| `--ui-variant=A|B|C` | which layout to show while a UI design is being picked (none at the moment; the level-up screen uses it in phase 4) |aseline` after an intended speed change) |
+| Slow checks that play the game | `pwsh -NoProfile -File tools/play-check.ps1` (add `-Captures` for frames, `-UpdateBaseline` after an intended speed change) |
 
 The test command exits with 0 when every test passes.
 
@@ -41,7 +41,7 @@ Put them after `--`, for example `godot --path . -- --seed=7 --god --wave=5`.
 | `--level=N` | start at level N (only shown until phase 4 adds levels) |
 | `--spawn=<enemy>:<count>` | spawn extra enemies off screen at the start, e.g. `--spawn=slime:300` |
 | `--show-states` | a label with the current state above every actor |
-| `--ui-variant=A|B|C` | which layout to show while a UI design is being picked (none at the moment; the level-up screen uses it in phase 4) |\|B\|C` | HUD layout |
+| `--ui-variant=A\|B\|C` | which layout to show while a UI design is being picked (unused now; the level-up screen uses it in phase 4) |
 | `--bot=idle\|circle` | play without input: stand still, or run in a circle and swing |
 | `--perf-out=<path>` | write timings and run stats as JSON on quit |
 
